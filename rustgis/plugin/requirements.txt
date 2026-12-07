@@ -1,0 +1,7 @@
+numpy
+scipy
+pillow
+rasterio
+scikit-image
+duckdb
+pandas
