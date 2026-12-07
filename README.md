@@ -28,7 +28,7 @@ It is a [Claude Code](https://claude.com/claude-code) agent skill: ask in plain 
 
 ---
 
-**Contents:** [Quick start](#quick-start) · [Examples](#examples) · [Output](#output) · [How it works](#how-it-works) · [Accuracy](#accuracy) · [Data sources](#data-sources) · [Limits](#limits) · [Contributing](#contributing) · [References](#references)
+**Contents:** [Quick start](#quick-start) · [QGIS](#qgis-and-rustgis) · [Examples](#examples) · [Output](#output) · [How it works](#how-it-works) · [Accuracy](#accuracy) · [Data sources](#data-sources) · [Limits](#limits) · [Contributing](#contributing) · [References](#references)
 
 ---
 
@@ -59,6 +59,20 @@ uv run skills/sar-sleuth/scripts/reach.py \
 
 With Claude Code, copy `skills/sar-sleuth` into `~/.claude/skills/` and just ask, for example:
 *"A 3-year-old has been missing for 10 hours near Söbeçimen village, Çayıralan. Where should we look first?"*
+
+## QGIS and RustGIS
+
+No terminal needed: the same model runs as a tool in a desktop GIS. Both plugins run `reach.py`
+unchanged, so they give the same numbers as the command line.
+
+- **[QGIS plugin](qgis/README.md)** (QGIS 3.34+ and QGIS 4): Processing Toolbox › **sar-sleuth ›
+  Reach map**. Click the last seen point and fill in the person. The walking-time raster, the
+  sectors, the lines and the points come back as styled layers, with a GPX per sector in the
+  output folder.
+- **[RustGIS plugin](rustgis/README.md)**: Tools › Plugins › **Search and Rescue › Reach Map**,
+  in the desktop app and `rustgis-cli`.
+
+<img src="docs/img/qgis_reach.gif" width="560" alt="Reach map in QGIS over OpenStreetMap, growing hour by hour, then the search sectors">
 
 ---
 
@@ -351,6 +365,8 @@ All open, no account or key needed.
 ## Roadmap
 
 - [ ] **Shared web page for search management:** teams log searched sectors from their phones and the map updates for everyone ([#1](https://github.com/mstkyvz/sar-sleuth/issues/1)).
+- [x] **QGIS and RustGIS plugins:** the reach map as a desktop GIS tool, no terminal needed ([QGIS](qgis/README.md), [RustGIS](rustgis/README.md)).
+- [ ] **QGIS plugin repository:** publish to plugins.qgis.org; add `access.py` and `search.py` as algorithms.
 - [x] **Access after an earthquake:** blocked roads from Copernicus EMS damage maps, and buildings cut off from vehicles (`access.py`).
 - [ ] **Earthquake access, next steps:**
   - Sentinel-1/2 change detection when no EMS map exists yet.

@@ -1,0 +1,19 @@
+[general]
+name=sar-sleuth
+qgisMinimumVersion=3.34
+qgisMaximumVersion=4.99
+supportsQt6=True
+description=Search and rescue decision support: how far a missing person could have walked since they were last seen, over the real terrain.
+about=Give the last seen point, the time and who the person is (age, sex, fitness, a limp or cane, dementia...). The Reach Map algorithm computes walking time over real terrain (slope, land cover, paths, rivers, cliffs), the likely zone and the physical limit, found-distance rings from lost-person statistics, the farthest point in each direction, a probability map and ranked search sectors with a GPX file per team. In cities it adds public transport from real timetables. Open data, no API keys. Decision support only: it does not replace local knowledge or what teams learn in the field. Needs uv (https://docs.astral.sh/uv/) or a Python with the packages listed in the README.
+version=0.1.0
+author=mstkyvz
+email=
+homepage=https://mstkyvz.github.io/sar-sleuth/
+repository=https://github.com/mstkyvz/sar-sleuth
+tracker=https://github.com/mstkyvz/sar-sleuth/issues
+tags=search and rescue,sar,missing person,lost person,terrain,walking time,isochrone,processing
+category=Analysis
+icon=icon.svg
+experimental=True
+hasProcessingProvider=yes
+license=MIT

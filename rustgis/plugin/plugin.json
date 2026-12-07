@@ -1,0 +1,67 @@
+{
+  "id": "sar-sleuth",
+  "name": "sar-sleuth",
+  "version": "0.1.0",
+  "description": "Search and rescue decision support: how far a missing person could have walked over the real terrain since they were last seen, a likely zone, found-distance rings, a probability map and numbered search sectors. Open data, no API keys.",
+  "author": "mstkyvz",
+  "homepage": "https://github.com/mstkyvz/sar-sleuth",
+  "license": "MIT",
+  "runtime": "process",
+  "python": { "version": "3.12", "requirements": "requirements.txt" },
+  "run": ["python", "main.py"],
+  "minRustgisVersion": "0.7.0",
+  "permissions": [],
+  "tools": [
+    {
+      "id": "reach",
+      "name": "Reach Map",
+      "summary": "Walking-time zones from the last seen point over real terrain (slope, land cover, paths, rivers, cliffs), the likely zone and the physical limit, found-distance rings, the farthest point in each direction, and ranked search sectors. Downloads elevation, land cover and roads for the area, so the first run takes a few minutes.",
+      "toolbox": "Search and Rescue",
+      "params": [
+        { "name": "lastSeen", "label": "Last seen point", "kind": "pointLayer", "required": true, "help": "The first point (or the first selected point) of this layer." },
+        { "name": "since", "label": "Last seen at (ISO time with UTC offset)", "kind": "text", "required": true, "help": "For example 2026-10-13T14:00+03:00" },
+        { "name": "hours", "label": "Hours since last seen", "kind": "number", "default": 24 },
+        { "name": "age", "label": "Age", "kind": "number", "required": true },
+        { "name": "sex", "label": "Sex", "kind": "choice", "choices": ["any", "m", "f"], "default": "any" },
+        { "name": "fitness", "label": "Fitness", "kind": "choice", "choices": ["normal", "low", "high"], "default": "normal" },
+        { "name": "mobility", "label": "Mobility", "kind": "choice", "choices": ["normal", "limp", "cane", "walker"], "default": "normal" },
+        { "name": "dementia", "label": "Dementia", "kind": "bool", "default": false },
+        { "name": "injured", "label": "Injured after going missing", "kind": "bool", "default": false },
+        { "name": "category", "label": "Behaviour category", "kind": "choice", "default": "auto", "help": "For the found-distance rings. auto picks it from the age and the flags above.",
+          "choices": ["auto", "child_1_3", "child_4_6", "child_7_12", "child_13_15", "dementia", "elderly", "hiker", "hunter", "forager", "shepherd", "despondent", "mental_illness", "intellectual_disability", "autism", "any"] },
+        { "name": "destination", "label": "Heading for (optional)", "kind": "pointLayer", "help": "Where they were going: adds the best route and the corridor of near-best routes." },
+        { "name": "transit", "label": "Public transport", "kind": "choice", "choices": ["auto", "yes", "no"], "default": "auto", "help": "auto: on in built-up areas for ages 7 and up, from GTFS timetables." },
+        { "name": "roads", "label": "Roads and paths", "kind": "choice", "choices": ["auto", "overture", "overpass", "none"], "default": "auto" },
+        { "name": "priority", "label": "Probability map and search sectors", "kind": "bool", "default": true },
+        { "name": "sectorKm", "label": "Search sector size, km (empty: automatic)", "kind": "number" },
+        { "name": "maxCells", "label": "Grid side limit (cells)", "kind": "number", "default": 1000, "help": "Higher is finer and slower." },
+        { "name": "outDir", "label": "Output folder (empty: a new folder in the cache)", "kind": "text", "help": "GeoTIFFs of walking time and probability, PNG maps, GPX per sector and reach.json go here." }
+      ]
+    }
+  ],
+  "i18n": {
+    "tr": {
+      "Search and Rescue": "Arama ve Kurtarma",
+      "Reach Map": "Ulaşım Haritası",
+      "Last seen point": "Son görüldüğü nokta",
+      "The first point (or the first selected point) of this layer.": "Bu katmanın ilk noktası (ya da seçili ilk noktası).",
+      "Last seen at (ISO time with UTC offset)": "Son görülme zamanı (UTC farkıyla ISO)",
+      "For example 2026-10-13T14:00+03:00": "Örnek: 2026-10-13T14:00+03:00",
+      "Hours since last seen": "Son görülmeden bu yana saat",
+      "Age": "Yaş",
+      "Sex": "Cinsiyet",
+      "Fitness": "Kondisyon",
+      "Mobility": "Hareket kabiliyeti",
+      "Dementia": "Demans",
+      "Injured after going missing": "Kaybolduktan sonra yaralanmış",
+      "Behaviour category": "Davranış kategorisi",
+      "Heading for (optional)": "Gitmek istediği yer (isteğe bağlı)",
+      "Public transport": "Toplu taşıma",
+      "Roads and paths": "Yollar ve patikalar",
+      "Probability map and search sectors": "Olasılık haritası ve arama sektörleri",
+      "Search sector size, km (empty: automatic)": "Arama sektörü boyu, km (boş: otomatik)",
+      "Grid side limit (cells)": "Izgara kenar sınırı (hücre)",
+      "Output folder (empty: a new folder in the cache)": "Çıktı klasörü (boş: önbellekte yeni klasör)"
+    }
+  }
+}
