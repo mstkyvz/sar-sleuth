@@ -1,0 +1,35 @@
+# Offline tests on every push and pull request: the model (skills/sar-sleuth/tests), the QGIS plugin's runner and
+# the RustGIS plugin's glue, then the two plugin packages are built. No network calls, no QGIS or RustGIS needed.
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      DEPS: --with numpy --with scipy --with pillow --with scikit-image --with rasterio --with duckdb --with pandas
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2   # setup-uv publishes no floating major tag
+      - name: Model
+        working-directory: skills/sar-sleuth
+        run: uv run -q --no-project $DEPS python -m unittest discover -s tests
+      - name: QGIS and RustGIS plugins
+        run: uv run -q --no-project $DEPS --with pytest pytest -q qgis/tests rustgis/tests
+      - name: Plugin packages
+        run: |
+          python3 qgis/package.py
+          python3 rustgis/package.py
+          ls -l dist
