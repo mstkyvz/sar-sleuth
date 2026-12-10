@@ -1,4 +1,4 @@
-"""Runs the skill's reach.py and reads what it wrote. No QGIS imports here, so it can be tested on its own.
+"""Runs the skill's reach.py and access.py and reads what they wrote. No QGIS imports here, so it can be tested on its own.
 
 reach.py runs unchanged, in its own environment: `uv run --script` builds it from the script's
 inline dependencies (numpy, scipy, rasterio...) on first use and caches it, so nothing is installed
@@ -10,6 +10,7 @@ from __future__ import annotations
 import math
 import os
 import queue
+import re
 import shutil
 import subprocess
 import sys
@@ -124,6 +125,7 @@ def build_args(p: dict, out: Path) -> list[str]:
 
 def run(cmd: list[str], cwd: Path, on_line: Callable[[str], None], canceled: Callable[[], bool]) -> None:
     """Runs cmd, giving each output line to on_line; stops it when canceled() turns true."""
+    script = next((Path(c).name for c in reversed(cmd) if c.endswith(".py")), Path(cmd[0]).name)
     kw = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
     env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"}
     proc = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
@@ -157,7 +159,7 @@ def run(cmd: list[str], cwd: Path, on_line: Callable[[str], None], canceled: Cal
             on_line(line)
     code = proc.wait()
     if code:
-        raise RuntimeError(f"reach.py failed (exit {code}):\n" + "\n".join(tail))
+        raise RuntimeError(f"{script} failed (exit {code}):\n" + "\n".join(tail))
 
 
 # ---------------------------------------------------------------- grids
@@ -246,3 +248,123 @@ def band_edges(hourly: list[float], likely: float, limit: float) -> list[float]:
     """Class edges for the walking-time raster: the hourly lines, the likely budget and the limit."""
     edges = sorted({round(h, 4) for h in hourly if 0 < h < limit} | {round(likely, 4), round(limit, 4)})
     return [0.0] + [e for e in edges if e > 0]
+
+
+# ---------------------------------------------------------------- access after an earthquake
+
+EMS_CODE = re.compile(r"^EMSR\d{3,4}$")
+
+
+def _latlon(v) -> str:
+    lat, lon = v
+    return f"{float(lat):.6f},{float(lon):.6f}"
+
+
+def parse_aoi(text: str) -> list[int]:
+    """'18' or '11, 18' -> [11, 18]."""
+    out = []
+    for part in re.split(r"[,\s;]+", (text or "").strip()):
+        if not part:
+            continue
+        if not part.isdigit() or not 0 < int(part) < 100:
+            raise ValueError(f"Area of interest '{part}' is not a number: write it like 18, or 11,18")
+        out.append(int(part))
+    return out
+
+
+def build_access_args(p: dict, out: Path) -> list[str]:
+    """access.py's arguments from the algorithm's values.
+
+    p: ems (activation code), aoi (text), zips (paths), sources and targets (lists of (lat, lon)),
+    routes (int), edge_entries (bool).
+    """
+    zips = [str(z) for z in p.get("zips") or [] if str(z).strip()]
+    ems = str(p.get("ems") or "").strip().upper()
+    aoi = parse_aoi(p.get("aoi") or "")
+    for z in zips:
+        if not Path(z).is_file():
+            raise ValueError(f"EMS package not found: {z}")
+    if ems and not EMS_CODE.match(ems):
+        raise ValueError(f"'{ems}' is not a Copernicus EMS activation code: write it like EMSR648")
+    if ems and not aoi:
+        raise ValueError(f"Give the area of interest number(s) in {ems}, e.g. 18 (see the activation page)")
+    if aoi and not ems:
+        raise ValueError("Give the EMS activation code (e.g. EMSR648) for the area of interest numbers")
+    if not ems and not zips:
+        raise ValueError("Give an EMS activation code and area of interest (e.g. EMSR648, 18), or a downloaded grading vector package (.zip)")
+    args = ["--out", str(out), "--cache", str(cache_root() / "data")]
+    if ems:
+        args += ["--ems", ems]
+        for a in aoi:
+            args += ["--aoi", str(a)]
+    for z in zips:
+        args += ["--ems-zip", z]
+    for s in p.get("sources") or []:
+        args += ["--from", _latlon(s)]
+    for t in p.get("targets") or []:
+        args += ["--route-to", _latlon(t)]
+    if p.get("routes") is not None:
+        args += ["--routes", str(int(p["routes"]))]
+    if not p.get("edge_entries", True):
+        args.append("--no-edge-entries")
+    return args
+
+
+def _fc(feats: list) -> str:
+    import json
+    return json.dumps({"type": "FeatureCollection", "features": feats}, ensure_ascii=False)
+
+
+def access_layers(out: Path) -> dict[str, Path]:
+    """access.geojson, buildings.csv and access.json as one file per layer: roads, clusters, routes, buildings, entries."""
+    import csv
+    import json
+    parts: dict[str, list] = {"roads": [], "clusters": [], "routes": [], "buildings": [], "entries": []}
+    src = out / "access.geojson"
+    if src.is_file():
+        for f in json.loads(src.read_text(encoding="utf-8")).get("features", []):
+            pr = f.get("properties") or {}
+            if pr.get("state"):
+                parts["roads"].append(f)
+            elif (f.get("geometry") or {}).get("type") == "Point":
+                parts["clusters"].append(f)
+            else:
+                parts["routes"].append(f)
+    csv_path = out / "buildings.csv"
+    if csv_path.is_file():
+        with open(csv_path, newline="", encoding="utf-8") as fh:
+            for r in csv.DictReader(fh):
+                num = lambda v: float(v) if v not in ("", None) else None  # noqa: E731
+                parts["buildings"].append({"type": "Feature", "geometry": {"type": "Point", "coordinates": [float(r["lon"]), float(r["lat"])]},
+                                           "properties": {"damage": r["damage"], "minutes_before": num(r["minutes_before"]),
+                                                          "minutes_after": num(r["minutes_after"]), "cut_off": int(r["cut_off"])}})
+    rep_path = out / "access.json"
+    if rep_path.is_file():
+        rep = json.loads(rep_path.read_text(encoding="utf-8"))
+        for i, e in enumerate(rep.get("entry_points") or [], 1):
+            parts["entries"].append({"type": "Feature", "geometry": {"type": "Point", "coordinates": [e["lon"], e["lat"]]},
+                                     "properties": {"name": f"entry {i}"}})
+    written = {}
+    for name, feats in parts.items():
+        if feats:
+            dst = out / f"access_{name}.geojson"
+            dst.write_text(_fc(feats), encoding="utf-8")
+            written[name] = dst
+    return written
+
+
+def access_summary(rep: dict) -> list[str]:
+    b, rd = rep.get("buildings", {}), rep.get("roads", {})
+    hit = b.get("Damaged", 0) + b.get("Destroyed", 0)
+    msgs = [f"Buildings: {sum(b.values())} graded, {b.get('Destroyed', 0)} destroyed, {b.get('Damaged', 0)} damaged, "
+            f"{b.get('Possibly damaged', 0)} possibly damaged.",
+            f"Roads: {rd.get('closed', 0)} of {rd.get('segments', 0)} segments closed ({rd.get('closed_km', 0)} km), {rd.get('slowed', 0)} slowed.",
+            f"Cut off from vehicles: {rep.get('buildings_cut_off', 0)} buildings, {rep.get('damaged_or_destroyed_cut_off', 0)} of the {hit} damaged or destroyed."]
+    if rep.get("median_extra_minutes_damaged_buildings") is not None:
+        msgs.append(f"Median extra drive to damaged buildings: {rep['median_extra_minutes_damaged_buildings']} min "
+                    f"(median before: {rep.get('median_minutes_before')} min).")
+    for r in rep.get("routes") or []:
+        msgs.append(f"Route to {r['label']}: {r['summary']}")
+    if rep.get("notice"):
+        msgs.append(rep["notice"])
+    return msgs

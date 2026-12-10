@@ -62,13 +62,17 @@ With Claude Code, copy `skills/sar-sleuth` into `~/.claude/skills/` and just ask
 
 ## QGIS and RustGIS
 
-No terminal needed: the same model runs as a tool in a desktop GIS. Both plugins run `reach.py`
-unchanged, so they give the same numbers as the command line.
+No terminal needed: the same model runs as a tool in a desktop GIS. The plugins run the skill's
+scripts unchanged, so they give the same numbers as the command line.
 
-- **[QGIS plugin](qgis/README.md)** (QGIS 3.34+ and QGIS 4): Processing Toolbox › **sar-sleuth ›
-  Reach map**. Click the last seen point and fill in the person. The walking-time raster, the
-  sectors, the lines and the points come back as styled layers, with a GPX per sector in the
-  output folder.
+- **[QGIS plugin](qgis/README.md)** (QGIS 3.34+ and QGIS 4), two tools under Processing Toolbox ›
+  **sar-sleuth › Search and rescue**:
+  - **Reach map:** click the last seen point and fill in the person. The walking-time raster, the
+    sectors, the lines and the points come back as styled layers, with a GPX per sector in the
+    output folder.
+  - **Access after an earthquake:** give a Copernicus EMS activation and area (e.g. EMSR648, 18).
+    Closed roads, damaged buildings, the buildings cut off from vehicles and the routes to them come
+    back as styled layers ([example 7](#7-after-an-earthquake-which-roads-are-blocked-who-can-be-reached)).
 - **[RustGIS plugin](rustgis/README.md)**: Tools › Plugins › **Search and Rescue › Reach Map**,
   in the desktop app and `rustgis-cli`.
 
@@ -233,6 +237,8 @@ route to Cluster C1: 24 buildings (14 destroyed, 6 damaged): 4.0 km by vehicle (
 
 <p align="center"><img src="docs/img/kirikhan_access.png" width="620" alt="Kırıkhan after the earthquake on an OpenStreetMap basemap: closed roads, damaged buildings, cut-off clusters and the route to cluster C1 with directions"></p>
 
+In QGIS, **sar-sleuth › Access after an earthquake** gives the same result as styled layers ([QGIS plugin](qgis/README.md#access-after-an-earthquake)).
+
 **Interactive map ([live demo](https://mstkyvz.github.io/sar-sleuth/demo/kirikhan-earthquake-access.html)):** `access.html` opens in any browser, with OpenStreetMap, zoom, and a button per cluster that shows its route and directions. Every run writes one.
 
 In the dense street grid of central Kırıkhan there is almost always a way round: damaged buildings take only seconds longer to reach. The problem is the south-eastern neighbourhoods, which hang off a few streets. That is where to send teams on foot or open a road first.
@@ -366,7 +372,8 @@ All open, no account or key needed.
 
 - [ ] **Shared web page for search management:** teams log searched sectors from their phones and the map updates for everyone ([#1](https://github.com/mstkyvz/sar-sleuth/issues/1)).
 - [x] **QGIS and RustGIS plugins:** the reach map as a desktop GIS tool, no terminal needed ([QGIS](qgis/README.md), [RustGIS](rustgis/README.md)).
-- [ ] **QGIS plugin repository:** publish to plugins.qgis.org; add `access.py` and `search.py` as algorithms.
+- [x] **Earthquake access in QGIS:** `access.py` as a second QGIS algorithm.
+- [ ] **QGIS plugin repository:** publish to plugins.qgis.org; add `search.py` as an algorithm.
 - [x] **Access after an earthquake:** blocked roads from Copernicus EMS damage maps, and buildings cut off from vehicles (`access.py`).
 - [ ] **Earthquake access, next steps:**
   - Sentinel-1/2 change detection when no EMS map exists yet.

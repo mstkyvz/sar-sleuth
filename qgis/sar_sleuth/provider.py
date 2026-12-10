@@ -5,6 +5,7 @@ import os
 from qgis.core import QgsProcessingProvider
 from qgis.PyQt.QtGui import QIcon
 
+from .access_algorithm import AccessAlgorithm
 from .algorithm import ReachMapAlgorithm
 
 
@@ -23,3 +24,4 @@ class SarSleuthProvider(QgsProcessingProvider):
 
     def loadAlgorithms(self):  # noqa: N802
         self.addAlgorithm(ReachMapAlgorithm())
+        self.addAlgorithm(AccessAlgorithm())

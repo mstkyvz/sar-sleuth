@@ -179,3 +179,48 @@ def style_sectors(layer) -> None:
     layer.setLabeling(QgsVectorLayerSimpleLabeling(s))
     layer.setLabelsEnabled(True)
     layer.triggerRepaint()
+
+
+# ---------------------------------------------------------------- access after an earthquake
+
+def style_roads(layer) -> None:
+    _rule_renderer(layer, [
+        ("Closed", "\"state\" = 'closed'", {"color": "#dc2626", "width": 0.9}),
+        ("Slowed", "\"state\" = 'slowed'", {"color": "#f59e0b", "width": 0.6}),
+    ])
+    layer.triggerRepaint()
+
+
+def style_buildings(layer) -> None:
+    _rule_renderer(layer, [
+        ("Cut off from vehicles", "\"cut_off\" = 1", {"color": "#7c3aed", "size": 2.4, "shape": "Diamond"}),
+        ("Destroyed", "\"damage\" = 'Destroyed'", {"color": "#7f1d1d", "size": 1.8}),
+        ("Damaged", "\"damage\" = 'Damaged'", {"color": "#ea580c", "size": 1.5}),
+        ("Possibly damaged", "\"damage\" = 'Possibly damaged'", {"color": "#facc15", "size": 1.2}),
+        ("No visible damage", "", {"color": "#9ca3af", "size": 1.0}),
+    ])
+    layer.triggerRepaint()
+
+
+def style_clusters(layer) -> None:
+    _rule_renderer(layer, [("Cut-off cluster", "", {"color": "#7c3aed", "size": 5, "shape": "Star"})])
+    s = QgsPalLayerSettings()
+    s.fieldName = "'Cluster ' || \"id\" || ': ' || \"buildings\" || ' buildings'"
+    s.isExpression = True
+    fmt = QgsTextFormat()
+    fmt.setSize(9)
+    fmt.buffer().setEnabled(True)
+    s.setFormat(fmt)
+    layer.setLabeling(QgsVectorLayerSimpleLabeling(s))
+    layer.setLabelsEnabled(True)
+    layer.triggerRepaint()
+
+
+def style_routes(layer) -> None:
+    _rule_renderer(layer, [("Route by vehicle", "", {"color": "#2563eb", "width": 1.1})])
+    layer.triggerRepaint()
+
+
+def style_entries(layer) -> None:
+    _rule_renderer(layer, [("Entry point", "", {"color": "#16a34a", "size": 3.2, "shape": "Triangle"})])
+    layer.triggerRepaint()

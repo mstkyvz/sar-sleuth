@@ -1,8 +1,13 @@
 # sar-sleuth for QGIS
 
-A QGIS plugin that adds sar-sleuth's reach map to the Processing Toolbox:
-**sar-sleuth › Search and rescue › Reach map (missing person)**. It works in QGIS 3.34 and later
-and in QGIS 4 (Qt6).
+A QGIS plugin that adds two sar-sleuth tools to the Processing Toolbox, under
+**sar-sleuth › Search and rescue**:
+
+- **Reach map (missing person)**: how far a missing person could have walked, and where to search first.
+- **[Access after an earthquake](#access-after-an-earthquake)**: blocked roads and the buildings rescue
+  vehicles can no longer reach.
+
+It works in QGIS 3.34 and later and in QGIS 4 (Qt6).
 
 <img src="../docs/img/qgis_reach.gif" width="720" alt="QGIS reach map over OpenStreetMap: the area reachable on foot grows hour by hour out to the physical limit, then the ranked search sectors">
 
@@ -28,7 +33,7 @@ from the plugin's own layers and styles.*
    - macOS and Linux: `curl -LsSf https://astral.sh/uv/install.sh | sh`
    - Windows: `powershell -c "irm https://astral.sh/uv/install.ps1 | iex"`
 2. Build the plugin zip from the repository root: `python qgis/package.py`. This writes
-   `dist/sar_sleuth-0.1.0.zip`.
+   `dist/sar_sleuth-0.2.0.zip`.
 3. In QGIS, open **Plugins › Manage and Install Plugins › Install from ZIP** and pick the zip.
 
 The first run makes the model's environment (numpy, scipy, rasterio and the rest, a few hundred
@@ -74,9 +79,53 @@ qgis_process run sar_sleuth:reach --LAST_SEEN="34.7672,41.469 [EPSG:4326]" \
   --SINCE=2026-10-10T08:00+03:00 --HOURS=24 --AGE=69 --SEX=2 --OUTPUT_FOLDER=out/boyabat
 ```
 
+## Access after an earthquake
+
+<img src="../docs/img/qgis_access.jpg" width="820" alt="Kırıkhan after the 6 February 2023 earthquake in QGIS: closed roads in red, buildings by damage, the three clusters cut off from vehicles, and the vehicle routes to them">
+
+*Kırıkhan (Hatay) after the 6 February 2023 earthquake, from Copernicus EMS activation EMSR648,
+area 18. Left: 475 road segments closed by damage or debris (red) and 1,593 buildings by damage.
+Right: Reşatlı and the villages south of town, where 39 buildings lost vehicle access (purple
+stars mark the clusters); the blue routes end where the vehicle has to stop. Rendered by QGIS from
+the plugin's own layers and styles. Map © OpenStreetMap contributors; damage data © European Union,
+Copernicus Emergency Management Service.*
+
+Open **Access after an earthquake** and give either:
+
+- **an activation and area:** the activation code and the area of interest number from the
+  [activation page](https://mapping.emergency.copernicus.eu/activations/), for example `EMSR648`
+  and `18`. Several areas go in one run as `11,18`. The grading package is downloaded and cached.
+- **or a package you downloaded:** the grading vector `.zip`.
+
+Optional:
+- **an extra entry point**: a depot, hospital or staging area where vehicles start, besides the
+  places where main roads leave the mapped area;
+- **a point to route to**: a building or a camp;
+- **the number of routes** to the worst cut-off clusters (5 by default).
+
+Under the advanced parameters, point layers can give more entry points and targets at once.
+
+| Layer | What |
+|---|---|
+| Buildings | every graded building, by damage. Buildings cut off from vehicles are purple diamonds; `minutes_before` and `minutes_after` give the drive time from the nearest entry point. |
+| Closed and slowed roads | `state` (closed, slowed) and `reason` (debris from a destroyed building, road damaged...) |
+| Vehicle routes | the drive to each cut-off cluster and target, on the roads still open |
+| Entry points | where help arrives |
+| Cut-off clusters | groups of buildings that lost vehicle access, with their damage counts and the walk from the nearest point a vehicle can reach |
+
+The output folder also holds `access.json` with the **turn-by-turn directions** for every route,
+a **GPX file per route**, `buildings.csv`, and `access.html`, an interactive map that opens in any
+browser.
+
+```sh
+qgis_process run sar_sleuth:access -- EMS=EMSR648 AOI=18 OUTPUT_FOLDER=out/kirikhan
+```
+
+The first run downloads the package and street names, which takes a couple of minutes.
+
 ## How it works
 
-The plugin runs `skills/sar-sleuth/scripts/reach.py` unchanged, with `uv run --script`, and
+The plugin runs `skills/sar-sleuth/scripts/reach.py` and `access.py` unchanged, with `uv run --script`, and
 streams its log into the algorithm dialog. **Cancel** stops it. After the script finishes, the
 plugin turns its grids into GeoTIFFs with GDAL and loads the outputs. All the modelling stays in
 the skill, so the CLI, the Claude Code skill and the QGIS plugin give the same numbers.

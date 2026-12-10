@@ -62,9 +62,10 @@ class _Style(QgsProcessingLayerPostProcessorInterface):
     def postProcessLayer(self, layer, context, feedback):  # noqa: N802
         from . import styles
         try:
-            {"time": lambda: styles.style_time(layer, self.rep), "prob": lambda: styles.style_prob(layer),
-             "lines": lambda: styles.style_lines(layer), "points": lambda: styles.style_points(layer),
-             "sectors": lambda: styles.style_sectors(layer)}[self.kind]()
+            if self.kind == "time":
+                styles.style_time(layer, self.rep)
+            else:
+                getattr(styles, f"style_{self.kind}")(layer)
         except Exception as e:  # noqa: BLE001 - an unstyled layer is still a result
             feedback.reportError(f"could not style {layer.name()}: {e}", False)
         if self.kind == "prob":                    # the sectors already show it; keep the map readable

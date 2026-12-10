@@ -104,3 +104,67 @@ def test_run_streams_and_fails(tmp_path):
         runner.run([sys.executable, "-c", "import sys; print('boom'); sys.exit(3)"], tmp_path, got.append, lambda: False)
     with pytest.raises(InterruptedError):
         runner.run([sys.executable, "-c", "import time; time.sleep(30)"], tmp_path, got.append, lambda: True)
+
+
+# ---------------------------------------------------------------- access after an earthquake
+
+def test_access_args_from_ems_code():
+    args = runner.build_access_args({"ems": " emsr648 ", "aoi": "11, 18", "sources": [(36.48, 36.35)],
+                                     "targets": [(36.51, 36.37)], "routes": 2, "edge_entries": False}, Path("/o"))
+    assert args[:2] == ["--out", "/o"]
+    assert args[args.index("--ems") + 1] == "EMSR648"
+    assert [args[i + 1] for i, a in enumerate(args) if a == "--aoi"] == ["11", "18"]
+    assert args[args.index("--from") + 1] == "36.480000,36.350000"            # lat,lon as access.py reads it
+    assert args[args.index("--route-to") + 1] == "36.510000,36.370000"
+    assert args[args.index("--routes") + 1] == "2" and "--no-edge-entries" in args
+
+
+def test_access_args_from_zip(tmp_path):
+    z = tmp_path / "EMSR648_AOI18_GRA_PRODUCT_r1_RTP01_v1_vector.zip"
+    z.write_bytes(b"PK")
+    args = runner.build_access_args({"zips": [z], "routes": 5, "edge_entries": True}, tmp_path)
+    assert args[args.index("--ems-zip") + 1] == str(z) and "--ems" not in args and "--no-edge-entries" not in args
+
+
+@pytest.mark.parametrize("p, msg", [
+    ({}, "Give an EMS activation code"),
+    ({"ems": "EMSR648"}, "area of interest number"),
+    ({"aoi": "18"}, "Give the EMS activation code"),
+    ({"ems": "EMS648", "aoi": "18"}, "not a Copernicus EMS activation code"),
+    ({"ems": "EMSR648", "aoi": "x"}, "is not a number"),
+    ({"zips": ["/nope.zip"]}, "EMS package not found"),
+])
+def test_access_args_refused(p, msg):
+    with pytest.raises(ValueError, match=msg):
+        runner.build_access_args(p, Path("/o"))
+
+
+def test_access_layers(tmp_path):
+    feats = [
+        {"type": "Feature", "properties": {"state": "closed", "reason": "debris", "class": "local"},
+         "geometry": {"type": "LineString", "coordinates": [[36.37, 36.51], [36.371, 36.511]]}},
+        {"type": "Feature", "properties": {"name": "cut-off cluster C1", "id": "C1", "buildings": 24},
+         "geometry": {"type": "Point", "coordinates": [36.37, 36.51]}},
+        {"type": "Feature", "properties": {"name": "route to C1", "summary": "4.0 km"},
+         "geometry": {"type": "LineString", "coordinates": [[36.34, 36.47], [36.37, 36.51]]}}]
+    (tmp_path / "access.geojson").write_text(json.dumps({"type": "FeatureCollection", "features": feats}))
+    (tmp_path / "buildings.csv").write_text("lat,lon,damage,minutes_before,minutes_after,cut_off\n"
+                                            "36.528250,36.377792,Damaged,1.4,1.4,0\n36.51,36.37,Destroyed,2.0,,1\n")
+    (tmp_path / "access.json").write_text(json.dumps({"entry_points": [{"lat": 36.47, "lon": 36.34}]}))
+    out = runner.access_layers(tmp_path)
+    load = lambda k: json.loads(out[k].read_text())["features"]  # noqa: E731
+    assert [f["properties"]["state"] for f in load("roads")] == ["closed"]
+    assert load("clusters")[0]["properties"]["id"] == "C1"
+    assert load("routes")[0]["properties"]["name"] == "route to C1"
+    b = load("buildings")
+    assert b[0]["geometry"]["coordinates"] == [36.377792, 36.52825]
+    assert b[1]["properties"] == {"damage": "Destroyed", "minutes_before": 2.0, "minutes_after": None, "cut_off": 1}
+    assert load("entries")[0]["geometry"]["coordinates"] == [36.34, 36.47]
+
+
+def test_access_summary_on_kirikhan_example():
+    rep = json.loads((HERE.parent.parent / "examples" / "kirikhan_earthquake_access" / "access.json").read_text(encoding="utf-8"))
+    text = "\n".join(runner.access_summary(rep))
+    assert "475 of 5918 segments closed (25.23 km)" in text
+    assert "39 buildings, 35 of the 1147 damaged or destroyed" in text
+    assert "Route to Cluster C1" in text
